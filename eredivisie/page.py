@@ -415,7 +415,7 @@ def ordinal(n: int) -> str:
     return f"{n}e"
 
 
-def _document(title: str, description: str, body: str, script: str = "") -> str:
+def _document(title: str, description: str, body: str, script: str = "", path: str = "") -> str:
     tail = f"<script>{script}</script>\n" if script else ""
     return f"""<!doctype html>
 <html lang="nl">
@@ -426,6 +426,7 @@ def _document(title: str, description: str, body: str, script: str = "") -> str:
 <meta name="description" content="{escape(description)}">
 <meta name="robots" content="noindex">
 <meta property="og:type" content="website">
+<meta property="og:url" content="{config.SITE_URL}{path}">
 <meta property="og:title" content="{escape(title)}">
 <meta property="og:description" content="{escape(description)}">
 <style>{CSS}</style>
@@ -619,4 +620,5 @@ def render_matches(ctx: dict) -> str:
 {''.join(cards)}
 <a class="back" href="./">← Naar de stand, xPts en seizoenskansen</a>
 {_sources(ctx)}"""
-    return _document(f"Eredivisie {config.SEASON}: komende wedstrijden", description, body)
+    return _document(f"Eredivisie {config.SEASON}: komende wedstrijden", description, body,
+                     path="wedstrijden.html")

@@ -13,6 +13,7 @@ DOCS_DIR = ROOT / "docs"                 # the published page
 BUILD_DIR = ROOT / "build"               # scratch output, never published
 
 SEASON = "2026/27"
+SITE_URL = "https://uighghg.github.io/eredivisie-xpts/"   # where the pages are published
 SEASON_START = "2026-07-01"              # a match outside these dates means
 SEASON_END = "2027-06-30"                # the download is not this season
 PREVIOUS_SEASON = "2025-26"
