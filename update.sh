@@ -17,15 +17,18 @@ uv run --frozen python -m eredivisie.build --refresh
 
 git add docs
 if git diff --cached --quiet; then
-  echo "Nothing changed: the published page is already up to date."
+  echo "Nothing changed: the published pages are already up to date."
+  changed=false
 else
   git commit --quiet -m "Data update $(date +%F)"
-  echo "Committed the new page."
+  changed=true
 fi
 
 if $has_remote; then
-  git push --quiet
-  echo "Published. GitHub Pages shows the new version within a minute or two."
+  git push --quiet                    # also sends earlier local commits, if any
+  if $changed; then
+    echo "Published. GitHub Pages shows the new version within a minute or two."
+  fi
 else
-  echo "No GitHub remote configured yet, so nothing was pushed."
+  echo "No GitHub remote configured, so nothing was pushed."
 fi
