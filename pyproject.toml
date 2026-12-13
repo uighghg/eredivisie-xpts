@@ -1,0 +1,9 @@
+[project]
+name = "eredivisie-xpts"
+version = "1.0.0"
+description = "Expected-points table and season simulator for the 2026-27 Eredivisie"
+requires-python = ">=3.12"
+dependencies = ["numpy>=2.1"]
+
+[tool.uv]
+package = false

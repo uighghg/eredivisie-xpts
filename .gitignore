@@ -1,0 +1,8 @@
+# Raw downloads are cached locally only: the sources give no licence to redistribute them.
+data/raw/
+build/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+.claude/

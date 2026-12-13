@@ -1,0 +1,23 @@
+# Eredivisie 2025/26: expected goals for and against per team, full season.
+# Source: Eredivisie xG table 2025/26, Football Charts, https://www.football-charts.com/leagues/netherlands/eredivisie/xg-table/2025-2026
+# Fetched: 2026-12-13T20:46:01+00:00 (All 306 league matches counted · latest match 17 May 2026)
+# promoted = 1: club was promoted into the Eredivisie for 2025/26 (team lists of football-data.co.uk 2024/25 vs 2025/26).
+season,team,key,matches,xg,xga,promoted
+2025-26,AZ Alkmaar,az,34,63.2,44.0,0
+2025-26,Ajax,aja,34,55.1,47.4,0
+2025-26,Excelsior,exc,34,45.4,60.0,1
+2025-26,FC Volendam,,34,36.2,60.6,1
+2025-26,Feyenoord,fey,34,68.5,38.6,0
+2025-26,G.A. Eagles,gae,34,43.4,66.5,0
+2025-26,Groningen,gro,34,59.5,47.4,0
+2025-26,Heerenveen,hee,34,58.4,49.9,0
+2025-26,Heracles,,34,39.9,68.3,0
+2025-26,NAC Breda,,34,41.1,52.5,0
+2025-26,Nijmegen,nec,34,64.0,49.2,0
+2025-26,PSV,psv,34,75.1,40.3,0
+2025-26,Sittard,for,34,42.3,60.9,0
+2025-26,Sparta Rotterdam,spa,34,45.7,53.7,0
+2025-26,Telstar,tel,34,52.0,62.1,1
+2025-26,Twente,twe,34,65.7,38.4,0
+2025-26,Utrecht,utr,34,51.4,46.6,0
+2025-26,Zwolle,pec,34,40.5,61.1,0
