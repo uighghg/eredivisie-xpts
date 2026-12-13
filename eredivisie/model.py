@@ -143,6 +143,8 @@ class Simulation:
     points_p90: dict[str, int]
     remaining: list[tuple[str, str]]
     tie_sims: int                            # simulations that needed head-to-head or a draw of lots
+    positions: np.ndarray                    # [simulation, team] -> final position (1-18)
+    results: np.ndarray                      # [simulation, remaining fixture] -> 0 home win, 1 draw, 2 away win
 
 
 def remaining_fixtures(played: set[tuple[str, str]]) -> list[tuple[str, str]]:
@@ -152,11 +154,18 @@ def remaining_fixtures(played: set[tuple[str, str]]) -> list[tuple[str, str]]:
 
 
 def simulate(matches: list[Match], ratings: Ratings, n_sims: int = config.N_SIMS,
-             seed: int = config.SEED) -> Simulation:
+             seed: int = config.SEED,
+             extra_results: dict[tuple[str, str], tuple[int, int]] | None = None) -> Simulation:
+    """Play out every remaining fixture `n_sims` times.
+
+    `extra_results` are matches that are played but have no xG yet: they count
+    as results (points, goals, head-to-head) but never enter the ratings.
+    """
     keys = config.TEAM_KEYS
     index = {k: i for i, k in enumerate(keys)}
     n = len(keys)
     played = {(m.home, m.away): (m.home_goals, m.away_goals) for m in matches}
+    played.update(extra_results or {})
     table = standings(played)
     base_points = np.array([table[k]["points"] for k in keys], dtype=np.int64)
     base_gf = np.array([table[k]["gf"] for k in keys], dtype=np.int64)
@@ -238,6 +247,9 @@ def simulate(matches: list[Match], ratings: Ratings, n_sims: int = config.N_SIMS
     for pos in range(n):
         position_counts[:, pos] = np.bincount(order[:, pos], minlength=n)
     prob = position_counts / n_sims
+    positions = np.empty((n_sims, n), dtype=np.int8)
+    np.put_along_axis(positions, order, np.arange(1, n + 1, dtype=np.int8)[None, :], axis=1)
+    results = np.where(home_goals > away_goals, 0, np.where(home_goals == away_goals, 1, 2)).astype(np.int8)
 
     return Simulation(
         n_sims=n_sims,
@@ -247,8 +259,56 @@ def simulate(matches: list[Match], ratings: Ratings, n_sims: int = config.N_SIMS
         points_p90={k: int(np.percentile(points[:, index[k]], 90, method="higher")) for k in keys},
         remaining=fixtures,
         tie_sims=int(len(tie_sims)),
+        positions=positions,
+        results=results,
     )
 
 
 def outcome_probability(sim: Simulation, key: str, positions: list[int]) -> float:
     return float(sum(sim.position_prob[key][p - 1] for p in positions))
+
+
+# --- Preview of single matches ----------------------------------------------------
+
+def likely_scores(home_rate: float, away_rate: float, top: int = 3) -> list[tuple[int, int, float]]:
+    """The most likely final scores for independent Poisson goals at these rates."""
+    joint = np.outer(poisson_pmf(home_rate), poisson_pmf(away_rate))
+    best = np.argsort(joint, axis=None)[::-1][:top]
+    return [(int(i // joint.shape[1]), int(i % joint.shape[1]), float(joint.flat[i])) for i in best]
+
+
+# What a single result can change, checked in this order; the one that moves most is shown.
+STAKES = [
+    ("title", [1]),
+    ("top3", [1, 2, 3]),
+    ("top7", [1, 2, 3, 4, 5, 6, 7]),
+    ("bottom3", [16, 17, 18]),
+]
+MIN_SIMS_PER_RESULT = 200   # below this, a conditional percentage is too noisy to show
+
+
+def match_stakes(sim: Simulation, home: str, away: str) -> dict[str, dict]:
+    """How each club's season outlook differs between winning, drawing and losing this match.
+
+    Uses the season simulation: among the simulations in which the match ended
+    in a home win (or draw, or away win), how often did the club reach the goal?
+    """
+    fixture = sim.remaining.index((home, away))
+    result = sim.results[:, fixture]
+    out = {}
+    for team, win_code in ((home, 0), (away, 2)):
+        column = sim.positions[:, config.TEAM_KEYS.index(team)]
+        best = None
+        for name, places in STAKES:
+            reached = np.isin(column, places)
+            values = {}
+            for label, code in (("win", win_code), ("draw", 1), ("loss", 2 - win_code)):
+                mask = result == code
+                values[label] = float(reached[mask].mean()) if mask.sum() >= MIN_SIMS_PER_RESULT else None
+            if values["win"] is None or values["loss"] is None:
+                continue
+            swing = abs(values["win"] - values["loss"])
+            if best is None or swing > best["swing"] + 1e-12:
+                best = {"goal": name, "swing": swing, **values}
+        out[team] = best
+    return out

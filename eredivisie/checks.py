@@ -50,9 +50,8 @@ def check_season_file(matches: list[Match], report: Report) -> None:
                f"{len(teams)} clubs, all in the {config.SEASON} list")
 
 
-def check_fixture_structure(matches: list[Match], remaining: list[tuple[str, str]],
+def check_fixture_structure(played: list[tuple[str, str]], remaining: list[tuple[str, str]],
                             report: Report) -> None:
-    played = [(m.home, m.away) for m in matches]
     duplicates = [pair for pair, count in Counter(played).items() if count > 1]
     everything = played + remaining
     per_team_home = Counter(h for h, _ in everything)
@@ -70,13 +69,15 @@ def check_fixture_structure(matches: list[Match], remaining: list[tuple[str, str
                f"each pairing once home and once away; duplicates: {duplicates or 'none'}")
 
 
-def check_against_wikipedia(matches: list[Match], wiki: WikiData, report: Report) -> list[tuple]:
+def check_against_wikipedia(matches: list[Match], wiki: WikiData,
+                            report: Report) -> tuple[dict[tuple[str, str], tuple[int, int]], int]:
     """Results and standings against Wikipedia's table (which cites eredivisie.com).
 
     Our file can lag a few days behind. So: every match we have must show the
     same score on Wikipedia, and our results plus the matches only Wikipedia has
     must rebuild Wikipedia's standings exactly (played, points, goals for/against).
-    Returns the matches that are played but not yet in our xG source.
+    Returns (results that are played but not yet in our xG source, number of matches
+    that Wikipedia's table counts but whose result it does not list yet).
     """
     ours = {(m.home, m.away): (m.home_goals, m.away_goals) for m in matches}
     different = {pair: (score, wiki.results[pair]) for pair, score in ours.items()
@@ -113,7 +114,7 @@ def check_against_wikipedia(matches: list[Match], wiki: WikiData, report: Report
     else:
         detail = "; ".join(f"{config.NAME[k]}: Wikipedia minus rebuilt = {g}" for k, g in gaps.items())
     report.add("Standings vs official table", ok, detail)
-    return wiki_only + [("?", "?")] * len(in_flight or [])
+    return {pair: wiki.results[pair] for pair in wiki_only}, len(in_flight or [])
 
 
 def _points(scored: int, conceded: int) -> int:
@@ -145,6 +146,26 @@ def _explain_as_matches(gaps: dict[str, dict[str, int]],
         return None
 
     return pair_up(sorted(gaps))
+
+
+def check_standings_against_second_source(table: dict[str, dict[str, int]],
+                                          published: dict[str, dict[str, float]],
+                                          blocking: bool, report: Report) -> None:
+    """Our current table against Football Charts' table, for clubs with the same matches played.
+
+    Blocking when results without xG were taken from Wikipedia: those have no
+    other independent check.
+    """
+    comparable = [k for k in config.TEAM_KEYS if published[k]["played"] == table[k]["played"]]
+    wrong = [f"{config.NAME[k]}: ours {table[k]['points']} pts {table[k]['gf']}-{table[k]['ga']}, "
+             f"theirs {published[k]['points']} pts {published[k]['gf']}-{published[k]['ga']}"
+             for k in comparable
+             if (table[k]["points"], table[k]["gf"], table[k]["ga"]) !=
+             (published[k]["points"], published[k]["gf"], published[k]["ga"])]
+    report.add("Standings vs second source", not wrong,
+               f"points and goals equal for the {len(comparable)} clubs with the same number of "
+               f"matches in Football Charts' table" if not wrong else "; ".join(wrong),
+               blocking=blocking)
 
 
 def check_xpts_against_published(xpts: dict[str, float], table: dict[str, dict[str, int]],

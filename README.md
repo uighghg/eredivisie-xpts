@@ -1,14 +1,19 @@
 # Eredivisie 2026/27: expected points and season simulator
 
-A small static page (in Dutch) that shows, for every Eredivisie club:
+Two small static pages (in Dutch).
+
+`docs/index.html` shows, for every Eredivisie club:
 
 - **xPts**: the points its chances were worth, next to the points it actually has;
 - **how the season is likely to end**: average final points with a 10th–90th percentile
   range, the probability of every final position, and the probability of the title, each
   European place, the European play-offs, the relegation play-off and direct relegation.
 
-The page is `docs/index.html`, one self-contained file with no trackers and no external
-requests.
+`docs/wedstrijden.html` previews the next week of matches: the chance of a home win,
+draw and away win, expected goals, the most likely scores, and what each result would
+change for both clubs' season.
+
+Both are self-contained files with no trackers and no external requests.
 
 ## How to run it
 
@@ -32,7 +37,7 @@ uv run python -m scripts.build_priors        # once per season: last season's xG
 ```
 
 `build/checks.txt` holds the result of every check of the last run and
-`build/summary.json` the numbers behind the page.
+`build/summary.json` the numbers behind the pages.
 
 ### Weekly automatic update
 
@@ -48,8 +53,8 @@ summer break), re-enable it under *Actions → Update and publish → Enable wor
 |---|---|---|
 | Results and xG per match | [football-data.co.uk](https://www.football-data.co.uk/netherlandsm.php), `mmz4281/2627/N1.csv` | Free, no login. No formal licence; the site states "My data is free". Its robots.txt blocks AI crawlers but allows ordinary scripts such as this one. |
 | Last season's xG per team (starting level) | [Eredivisie xG table 2025/26, Football Charts](https://www.football-charts.com/leagues/netherlands/eredivisie/xg-table/2025-2026) | "Free to use" with a credit link. Stored in `data/priors/season_xg.csv`. |
-| Cross-check of results and standings | [Wikipedia, 2026–27 Eredivisie](https://en.wikipedia.org/wiki/2026%E2%80%9327_Eredivisie) | CC BY-SA 4.0. Its table cites eredivisie.com. |
-| Comparison of xPts | [Eredivisie xG table 2026/27, Football Charts](https://www.football-charts.com/leagues/netherlands/eredivisie/xg-table) | Only compared, never shown. |
+| Cross-check of results and standings; fixture dates; scores of matches whose xG is not out yet | [Wikipedia, 2026–27 Eredivisie](https://en.wikipedia.org/wiki/2026%E2%80%9327_Eredivisie) | CC BY-SA 4.0. Its table cites eredivisie.com. |
+| Comparison of xPts and of the standings | [Eredivisie xG table 2026/27, Football Charts](https://www.football-charts.com/leagues/netherlands/eredivisie/xg-table) | Only compared, never shown. |
 | League rules | [KNVB, Reglement play-off Europees ticket 2026/'27](https://www.knvb.nl/downloads/bestand/30196/reglement-play-off-europees-ticket-seizoen-2026-27) and the KNVB competition regulations as summarised on Wikipedia | |
 
 Raw downloads are cached in `data/raw/` together with `manifest.json`, which records
@@ -57,9 +62,12 @@ the source URL, fetch time, size and checksum of every file. That folder is **no
 the repository, because the sources give no licence to redistribute their files; the
 page shows only numbers derived from them.
 
-The page lags the real table by a few days: football-data.co.uk adds a weekend's matches
-(with xG) early in the following week. Everything on the page, including the table, uses
-the same set of matches, and the page states the date of the last match included.
+**Two data dates.** football-data.co.uk adds a weekend's matches (with xG) early in the
+following week. Until then, the scores of those matches are taken from Wikipedia. They
+count as results: in the standings, the simulation and the match preview. They do not
+count for xPts or for team strength, which need xG; goals are never used in its place.
+So the xPts table can be a few days older than the rest, and both pages say which
+matches each part covers. With `--skip-official-check` Wikipedia is not used at all.
 
 ## How the model works
 
@@ -82,6 +90,13 @@ the same set of matches, and the page states the date of the last match included
    table follows the KNVB order: points, goal difference, goals scored, head-to-head
    points, head-to-head goal difference, head-to-head away goals. Clubs still level are
    separated by lot. The random seed is fixed, so the same data gives the same numbers.
+
+6. **Match preview.** For each match scheduled in the next week, the model's goal rates
+   give P(home win), P(draw), P(away win) and the most likely scores. "Op het spel"
+   compares, within the 20,000 simulated seasons, how often a club reaches a goal
+   (title, top 3, top 7, or finishing 16th–18th) when it wins, draws or loses that
+   match; the goal that moves most is shown. A result with fewer than 200 simulations
+   behind it shows a dash.
 
 ### League rules applied (2026/27)
 
@@ -127,6 +142,7 @@ replaced.
 | Every match has the same score on Wikipedia | yes |
 | The table rebuilt from the results equals the official standings (played, points, goals for and against). Matches that are played but not yet in the xG source are added from Wikipedia for this comparison only. During a round, a match that Wikipedia's table already counts but its results grid does not yet show is accepted only if the gap is exactly one consistent match between two clubs | yes |
 | Probabilities sum to 100% per club across positions and per position across clubs | yes |
+| Current points and goals equal Football Charts' table, for clubs with the same number of matches there | yes when Wikipedia supplied results, otherwise no |
 | xPts per club against Football Charts' published xPts; differences over 2 points are listed | no |
 
 ## Known limits
@@ -152,7 +168,14 @@ replaced.
   is decided by a play-off match in reality; the simulation draws lots. This happens in
   well under 1% of simulations.
 - **Points deductions** are not modelled; the build stops if Wikipedia's table lists one.
-- **Data lag** of a few days after each round, as described above.
+- **xG lag** of a few days after each round, as described above. In those days a club's
+  strength does not yet reflect its latest match.
+- **Wikipedia as a source.** Scores without xG and fixture dates come from a page anyone
+  can edit. Scores are only used when Wikipedia's results and its table agree exactly
+  and a second table (Football Charts) does not contradict them. A wrong fixture date
+  would only put a match in the wrong week of the preview.
+- **Preview.** No kick-off times. "Op het spel" percentages rest on a few thousand
+  simulations per result, so differences of one or two points mean little.
 
 ## Privacy
 

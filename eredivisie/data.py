@@ -81,6 +81,7 @@ class WikiData:
     results: dict[tuple[str, str], tuple[int, int]]  # (home, away) -> score
     table_updated: str
     results_updated: str
+    fixture_dates: dict[tuple[str, str], date]      # scheduled, not yet played
 
 
 def _module_block(text: str, module: str) -> str:
@@ -115,21 +116,42 @@ def parse_wikipedia(body: bytes) -> WikiData:
 
     block = _module_block(text, "Sports results")
     results: dict[tuple[str, str], tuple[int, int]] = {}
+    fixture_dates: dict[tuple[str, str], date] = {}
     for found in re.finditer(r"\|\s*match_(\w+?)_(\w+?)\s*=([^\n]*)", block):
         home_code, away_code, cell = found.groups()
         if home_code not in config.WIKI_TO_KEY or away_code not in config.WIKI_TO_KEY:
             continue  # e.g. match_ADO_EXC_note
         if "<s>" in cell:
             continue  # struck through: postponed or annulled
+        pair = (config.WIKI_TO_KEY[home_code], config.WIKI_TO_KEY[away_code])
+        scheduled = re.search(r"\{\{small\|\s*(\d{1,2})\s+([A-Za-z]{3})[a-z]*\s*\}\}", cell)
         cell = html.unescape(re.sub(r"\{\{small\|[^}]*\}\}", "", cell))
         score = re.search(r"(\d+)\s*[–-]\s*(\d+)", cell)
         if score:
-            results[(config.WIKI_TO_KEY[home_code], config.WIKI_TO_KEY[away_code])] = (
-                int(score.group(1)), int(score.group(2)))
+            results[pair] = (int(score.group(1)), int(score.group(2)))
+        elif scheduled and scheduled.group(2).title() in _MONTHS:
+            month = _MONTHS.index(scheduled.group(2).title()) + 1
+            year = int(config.SEASON_START[:4]) + (0 if month >= 7 else 1)
+            try:
+                fixture_dates[pair] = date(year, month, int(scheduled.group(1)))
+            except ValueError:
+                pass  # an impossible date on the page: ignore that cell
     results_updated = re.search(r"\|\s*update\s*=\s*([^\n|]+)", block)
     return WikiData(table, results,
                     table_updated.group(1).strip() if table_updated else "?",
-                    results_updated.group(1).strip() if results_updated else "?")
+                    results_updated.group(1).strip() if results_updated else "?",
+                    fixture_dates)
+
+
+_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+
+def parse_wiki_date(text: str) -> date | None:
+    """'13 December 2026' -> date; None when Wikipedia writes it another way."""
+    try:
+        return datetime.strptime(text.strip(), "%d %B %Y").date()
+    except ValueError:
+        return None
 
 
 # --- Football Charts (used only to compare our xPts with a published table) ---
@@ -145,7 +167,8 @@ def parse_football_charts_table(body: bytes) -> dict[str, dict[str, float]]:
                      for c in re.findall(r"(?is)<t[hd][^>]*>(.*?)</t[hd]>", tr)])
     header = rows[0]
     try:
-        col = {name: header.index(name) for name in ("Team", "MP", "xG", "xGA", "xPts", "Pts")}
+        col = {name: header.index(name)
+               for name in ("Team", "MP", "xG", "xGA", "G", "GA", "xPts", "Pts")}
     except ValueError as error:
         raise DataError(f"Football Charts table changed layout: {header}") from error
     out = {}
@@ -155,7 +178,8 @@ def parse_football_charts_table(body: bytes) -> dict[str, dict[str, float]]:
             raise DataError(f"Unknown club in Football Charts table: {row[col['Team']]!r}")
         out[key] = {"played": int(row[col["MP"]]), "xg": float(row[col["xG"]]),
                     "xga": float(row[col["xGA"]]), "xpts": float(row[col["xPts"]]),
-                    "points": int(row[col["Pts"]])}
+                    "points": int(row[col["Pts"]]),
+                    "gf": int(row[col["G"]]), "ga": int(row[col["GA"]])}
     return out
 
 
