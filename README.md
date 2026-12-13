@@ -1,5 +1,7 @@
 # Eredivisie 2026/27: expected points and season simulator
 
+**Live page: https://uighghg.github.io/eredivisie-xpts/**
+
 Two small static pages (in Dutch).
 
 `docs/index.html` shows, for every Eredivisie club:
